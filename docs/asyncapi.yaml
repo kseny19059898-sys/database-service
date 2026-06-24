@@ -1,0 +1,211 @@
+asyncapi: 2.6.0
+info:
+  title: Database Service
+  version: 1.0.0
+  description: Single point of access to PostgreSQL for the platform
+
+servers:
+  production:
+    url: amqp://localhost:5672
+    protocol: amqp
+    description: Local RabbitMQ broker (override via RABBITMQ_URL)
+
+channels:
+  db.rpc.videos:
+    description: Video domain operations (insert, lookup, mark-visited, stats)
+    subscribe:
+      operationId: handleVideoRPC
+      message:
+        contentType: application/json
+        headers:
+          type: object
+          properties:
+            x-service-id:
+              type: string
+              description: Calling service identifier
+            x-service-secret:
+              type: string
+              description: Shared secret for authentication
+            x-request-id:
+              type: string
+              description: UUID echoed in the response
+        payload:
+          $ref: '#/components/schemas/RPCRequest'
+    publish:
+      operationId: replyVideoRPC
+      message:
+        contentType: application/json
+        payload:
+          $ref: '#/components/schemas/RPCResponse'
+
+  db.rpc.machines:
+    description: Machine domain operations (create, heartbeat, stats)
+    subscribe:
+      operationId: handleMachineRPC
+      message:
+        contentType: application/json
+        headers:
+          type: object
+          properties:
+            x-service-id:
+              type: string
+            x-service-secret:
+              type: string
+            x-request-id:
+              type: string
+        payload:
+          $ref: '#/components/schemas/RPCRequest'
+    publish:
+      operationId: replyMachineRPC
+      message:
+        contentType: application/json
+        payload:
+          $ref: '#/components/schemas/RPCResponse'
+
+  db.rpc.search_queries:
+    description: Search query domain operations (import, lock, complete, release, stats)
+    subscribe:
+      operationId: handleSearchQueryRPC
+      message:
+        contentType: application/json
+        headers:
+          type: object
+          properties:
+            x-service-id:
+              type: string
+            x-service-secret:
+              type: string
+            x-request-id:
+              type: string
+        payload:
+          $ref: '#/components/schemas/RPCRequest'
+    publish:
+      operationId: replySearchQueryRPC
+      message:
+        contentType: application/json
+        payload:
+          $ref: '#/components/schemas/RPCResponse'
+
+  db.health:
+    description: Periodic heartbeat published by the service every 30 s
+    publish:
+      operationId: publishHealth
+      message:
+        contentType: application/json
+        payload:
+          $ref: '#/components/schemas/HealthEvent'
+
+  db.dlq:
+    description: Dead-letter queue for unparseable or unroutable messages
+    publish:
+      operationId: deadLetter
+      message:
+        contentType: application/json
+        payload:
+          type: object
+          properties:
+            original_body:
+              type: string
+              description: Raw message body that failed processing
+            reason:
+              type: string
+
+components:
+  schemas:
+    RPCRequest:
+      type: object
+      required:
+        - request_id
+        - action
+        - payload
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          description: Unique identifier for correlation with the response
+        caller_service:
+          type: string
+          description: Name of the calling service
+        caller_instance:
+          type: string
+          description: Optional instance identifier of the caller
+        action:
+          type: string
+          description: >
+            Operation to perform. Examples per channel:
+            videos — insert_videos_batch, get_video_by_id, get_existing_video_ids,
+                     mark_video_visited, get_visited_video_ids, get_videos_count,
+                     get_batches_by_machine;
+            machines — create_machine, get_machine, list_machines, heartbeat,
+                       increment_stats;
+            search_queries — import_queries, lock_next, complete, release,
+                             unlock_stale, list_queries, get_stats.
+        payload:
+          type: object
+          description: Action-specific parameters
+        timeout_ms:
+          type: integer
+          description: Client-side timeout in milliseconds
+          default: 30000
+
+    RPCResponse:
+      type: object
+      required:
+        - request_id
+        - status
+      properties:
+        request_id:
+          type: string
+          format: uuid
+          description: Echoes the request_id from the corresponding RPCRequest
+        status:
+          type: string
+          enum:
+            - success
+            - error
+        data:
+          type: object
+          description: Present when status is success; shape depends on the action
+        error:
+          $ref: '#/components/schemas/RPCError'
+
+    RPCError:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: >
+            Machine-readable error code. Known values:
+            VALIDATION_ERROR, AUTHENTICATION_ERROR, FORBIDDEN,
+            NOT_FOUND, CONFLICT, SERVICE_DEGRADED, INTERNAL_ERROR
+        message:
+          type: string
+          description: Human-readable description of the error
+        details:
+          type: object
+          description: Optional structured details (e.g. field-level validation errors)
+
+    HealthEvent:
+      type: object
+      properties:
+        service:
+          type: string
+          example: database-service
+        status:
+          type: string
+          enum:
+            - healthy
+            - degraded
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          type: object
+          properties:
+            db_pool_size:
+              type: integer
+            redis_connected:
+              type: boolean

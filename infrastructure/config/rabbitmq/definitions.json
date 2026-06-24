@@ -1,0 +1,155 @@
+{
+  "rabbit_version": "3.12.0",
+  "rabbitmq_version": "3.12.0",
+  "product_name": "RabbitMQ",
+  "product_version": "3.12.0",
+  "vhosts": [
+    {"name": "/"}
+  ],
+  "users": [
+    {
+      "name": "guest",
+      "password_hash": "R184P2S6PnQzMEcO+VVSfnXW5MGNQOL5tGXzPJiqnW8gDUaq",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"],
+      "limits": {}
+    }
+  ],
+  "permissions": [
+    {
+      "user": "guest",
+      "vhost": "/",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "health",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "admin.alerts",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "db.dlx",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "db.rpc.videos",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "db.dlx",
+        "x-dead-letter-routing-key": "db.dlq"
+      }
+    },
+    {
+      "name": "db.rpc.machines",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "db.dlx",
+        "x-dead-letter-routing-key": "db.dlq"
+      }
+    },
+    {
+      "name": "db.rpc.search_queries",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "db.dlx",
+        "x-dead-letter-routing-key": "db.dlq"
+      }
+    },
+    {
+      "name": "db.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "db.retry.delayed",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 300000,
+        "x-dead-letter-exchange": ""
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "",
+      "vhost": "/",
+      "destination": "db.rpc.videos",
+      "destination_type": "queue",
+      "routing_key": "db.rpc.videos",
+      "arguments": {}
+    },
+    {
+      "source": "",
+      "vhost": "/",
+      "destination": "db.rpc.machines",
+      "destination_type": "queue",
+      "routing_key": "db.rpc.machines",
+      "arguments": {}
+    },
+    {
+      "source": "",
+      "vhost": "/",
+      "destination": "db.rpc.search_queries",
+      "destination_type": "queue",
+      "routing_key": "db.rpc.search_queries",
+      "arguments": {}
+    },
+    {
+      "source": "",
+      "vhost": "/",
+      "destination": "db.dlq",
+      "destination_type": "queue",
+      "routing_key": "db.dlq",
+      "arguments": {}
+    },
+    {
+      "source": "",
+      "vhost": "/",
+      "destination": "db.retry.delayed",
+      "destination_type": "queue",
+      "routing_key": "db.retry.delayed",
+      "arguments": {}
+    },
+    {
+      "source": "db.dlx",
+      "vhost": "/",
+      "destination": "db.dlq",
+      "destination_type": "queue",
+      "routing_key": "db.dlq",
+      "arguments": {}
+    }
+  ]
+}
